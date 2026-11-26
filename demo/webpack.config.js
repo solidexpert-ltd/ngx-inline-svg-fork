@@ -1,12 +1,12 @@
 const path = require('path');
 const webpack = require('webpack');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
-const ExtractTextPlugin = require('extract-text-webpack-plugin');
+const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 
-const root = function (args) {
-  return path.join.apply(path, [__dirname].concat(...arguments));
-};
+function root(...args) {
+  return path.join(__dirname, ...args);
+}
 
 module.exports = {
   entry: [
@@ -16,9 +16,10 @@ module.exports = {
 
   output: {
     path: root('dist'),
-    filename: 'js/[name].js'
+    filename: 'js/[name].js',
+    publicPath: ''
   },
-  
+
   resolve: {
     modules: [path.join(__dirname, 'node_modules')],
     extensions: ['.js', '.ts', '.scss', '.html']
@@ -27,25 +28,29 @@ module.exports = {
   module: {
     rules: [
       {
+        test: /\.mjs$/,
+        resolve: {
+          fullySpecified: false
+        }
+      },
+      {
         test: /\.ts$/,
         exclude: [/node_modules\//],
         loader: 'ts-loader'
       },
       {
         test: /\.scss$/,
-        loader: ExtractTextPlugin.extract({
-          fallback: 'style-loader',
-          use: [
-            {
-              loader: 'css-loader',
-              options: {
-                'sourceMap': true,
-                'importLoaders': 1
-              }
-            },
-            'sass-loader'
-          ]
-        })
+        use: [
+          MiniCssExtractPlugin.loader,
+          {
+            loader: 'css-loader',
+            options: {
+              sourceMap: true,
+              importLoaders: 1
+            }
+          },
+          'sass-loader'
+        ]
       }
     ]
   },
@@ -56,22 +61,28 @@ module.exports = {
       inject: true
     }),
 
-    new ExtractTextPlugin({
+    new MiniCssExtractPlugin({
       filename: 'css/[name].css'
     }),
 
-    new CopyWebpackPlugin([{
-      from: root('public')
-    }]),
+    new CopyWebpackPlugin({
+      patterns: [
+        {
+          from: root('public'),
+          globOptions: {
+            ignore: ['**/index.html']
+          }
+        }
+      ]
+    }),
 
     new webpack.ContextReplacementPlugin(
-      /angular(\\|\/)core(\\|\/)@angular/,
+      /angular(\\|\/)core(\\|\/)/,
       root('src')
     )
   ],
 
   devServer: {
-    contentBase: root('public'),
-    stats: { chunkModules: false },
+    static: root('public')
   }
 };
